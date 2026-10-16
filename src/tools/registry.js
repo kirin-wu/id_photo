@@ -8,10 +8,22 @@ import IdPhotoTool from "./id-photo/IdPhotoTool.vue";
 import BackgroundPackageTool from "./background-package/BackgroundPackageTool.vue";
 import ModbusTextTool from "./modbus-text/ModbusTextTool.vue";
 import EthercatReferenceTool from "./ethercat-reference/EthercatReferenceTool.vue";
+import ServoUnitConverterTool from "./servo-unit-converter/ServoUnitConverterTool.vue";
 
 export const toolCategories = [];
 
 export const tools = [
+  {
+    id: "servo-unit-converter",
+    title: "伺服参数单位换算",
+    navLabel: "伺服参数单位换算",
+    description: "换算伺服电流、转矩、电感、电阻与惯量，支持 RMS、峰值和额定百分比。",
+    category: "device",
+    icon: "zap",
+    path: "/tools/servo-unit-converter",
+    aliases: ["/servo-unit-converter"],
+    component: ServoUnitConverterTool,
+  },
   {
     id: "ethercat-reference",
     title: "EtherCAT 常用对象速查",
