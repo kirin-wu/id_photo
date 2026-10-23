@@ -19,6 +19,71 @@
       </article>
     </section>
 
+    <section class="diagnostic-grid" aria-label="EtherCAT 信息读取与状态字解析">
+      <article class="status-decoder panel">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow"><Activity :size="17" /><span>CiA 402 / 0x6041</span></div>
+            <h2>状态字解析</h2>
+          </div>
+          <span class="object-tag">uint16</span>
+        </div>
+        <p class="section-intro">粘贴 <code>ethercat upload</code> 的返回值，自动识别十六进制状态字与 CiA 402 驱动状态。</p>
+        <label class="status-input-label" for="statusword-input">状态字或命令输出</label>
+        <div class="status-input-row">
+          <input id="statusword-input" v-model="statusInput" type="text" inputmode="text" placeholder="例如：0x1237 4663" autocomplete="off" />
+          <button type="button" class="primary-button" @click="decodeStatus">解析</button>
+        </div>
+        <p v-if="statusError" class="status-error" role="alert">{{ statusError }}</p>
+        <div v-else-if="decodedStatus" class="decode-result" aria-live="polite">
+          <div class="state-summary">
+            <span class="hex-value">{{ decodedStatus.hex }}</span>
+            <div><strong>{{ decodedStatus.state.label }}</strong><span>{{ decodedStatus.state.english }}</span></div>
+          </div>
+          <p class="state-explanation">{{ decodedStatus.state.description }}</p>
+          <div class="decode-meta"><span>十进制 {{ decodedStatus.value }}</span><span>状态掩码 <code>{{ decodedStatus.maskedHex }}</code></span></div>
+          <ul class="bit-list" aria-label="状态字置位标志">
+            <li v-for="bit in decodedStatus.activeBits" :key="bit.bit"><code>bit {{ bit.bit }}</code><span>{{ bit.name }}</span><small>{{ bit.detail }}</small></li>
+          </ul>
+        </div>
+        <div class="sample-row" aria-label="状态字示例">
+          <span>快速示例</span>
+          <button type="button" @click="loadStatusSample('0x1237 4663')">0x1237 · 运行</button>
+          <button type="button" @click="loadStatusSample('0x0231 561')">0x0231 · 待使能</button>
+        </div>
+      </article>
+
+      <article class="read-panel panel">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow"><Server :size="17" /><span>IGH ETHERCAT CLI</span></div>
+            <h2>读取主站 / 从站信息</h2>
+          </div>
+          <span class="object-tag">只读</span>
+        </div>
+        <p class="section-intro">在运行 EtherCAT 主站的 Ubuntu 终端执行。<code>-p 1</code> 表示位置为 1 的从站；从站编号以 <code>ethercat slaves</code> 输出为准。</p>
+        <div class="command-list">
+          <div v-for="command in readCommands" :key="command.id" class="command-item">
+            <div class="command-copy-row"><code>{{ command.command }}</code><button type="button" :aria-label="`复制 ${command.title} 命令`" @click="copyCommand(command)"><Check v-if="copiedCommand === command.id" :size="16" /><Copy v-else :size="16" /></button></div>
+            <strong>{{ command.title }}</strong><p>{{ command.description }}</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="command-reference panel" aria-labelledby="commands-title">
+      <div class="section-heading command-heading">
+        <div><div class="eyebrow"><Terminal :size="17" /><span>IGH ETHERCAT</span></div><h2 id="commands-title">常用命令速查</h2></div>
+        <span class="result-count">★ 推荐优先掌握</span>
+      </div>
+      <div class="command-table-scroll" role="region" aria-label="EtherCAT 命令速查表，可横向滚动" tabindex="0">
+        <table class="command-table">
+          <thead><tr><th scope="col">命令</th><th scope="col">用途</th><th scope="col">常用度</th></tr></thead>
+          <tbody><tr v-for="command in commands" :key="command.name"><td><code>{{ command.name }}</code></td><td>{{ command.description }}</td><td><span class="popularity" :class="{ top: command.popularity === '★★' }">{{ command.popularity || '—' }}</span></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="objects-panel panel" aria-labelledby="objects-title">
       <div class="table-toolbar">
         <h2 id="objects-title">常用对象</h2>
@@ -80,6 +145,7 @@
       <dl>
         <div><dt>Rx / Tx 以驱动器为参照</dt><dd>Rx 是从站接收，对应主站输出；Tx 是从站发送，对应主站输入。上表统一采用主站视角。</dd></div>
         <div><dt>PDO 周期交换，SDO 按需读写</dt><dd>PDO 常用于周期交换控制与反馈数据；SDO 通过索引和子索引访问参数。同一个对象可能同时支持 SDO 访问和 PDO 映射，SDO 不固定属于输入或输出。</dd></div>
+        <div><dt>如何读取并判断 0x6041</dt><dd>使用 <code>ethercat upload -p 1 0x6041 0x00 -t uint16</code>。例如 <code>0x1237 4663</code> 经过 CiA 402 状态掩码 <code>0x006F</code> 后为 <code>0x0027</code>，即“操作使能”；<code>0x0231 561</code> 为 <code>0x0021</code>，即“准备切换到使能”，并非驱动器已处于操作使能。</dd></div>
         <div><dt>0x603F 是错误码</dt><dd>可通过 SDO 按需读取；如果驱动器支持并配置了映射，也可通过 TxPDO 周期反馈。它不是控制字。</dd></div>
         <div><dt>以设备 ESI 文件和手册为准</dt><dd>CiA 402 定义对象的标准含义。实际支持的对象、读写权限、PDO 映射、默认布局以及数值单位和缩放，需要核对具体驱动器。</dd></div>
       </dl>
@@ -89,11 +155,15 @@
 
 <script setup>
 import { computed, ref, watch } from "vue";
-import { ArrowRight, ChevronLeft, ChevronRight, Network, Search } from "lucide-vue-next";
+import { Activity, ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Network, Search, Server, Terminal } from "lucide-vue-next";
 
 const query = ref("");
 const direction = ref("all");
 const currentPage = ref(1);
+const statusInput = ref("0x1237 4663");
+const statusError = ref("");
+const statusValue = ref(0x1237);
+const copiedCommand = ref("");
 const pageSize = 10;
 const filters = [
   { value: "all", label: "全部对象" },
@@ -113,6 +183,84 @@ const objects = [
   { index: "0x6077", name: "实际转矩", english: "Torque actual value", direction: "input", pdo: "TxPDO", description: "驱动器的转矩反馈。" },
   { index: "0x603F", name: "错误码", english: "Error code", direction: "input", pdo: "TxPDO（若支持）", description: "查看故障原因；也可通过 SDO 按需读取。" },
 ];
+const readCommands = [
+  { id: "master", title: "主站与网卡信息", command: "ethercat master", description: "查看主站状态、链路状态、工作计数器与绑定的以太网设备。" },
+  { id: "slaves", title: "从站列表与应用层状态", command: "ethercat slaves -v", description: "查看从站位置、别名、厂商/产品信息、AL 状态及详细配置。" },
+  { id: "statusword", title: "读取 1 号从站状态字", command: "ethercat upload -p 1 0x6041 0x00 -t uint16", description: "读取 CiA 402 状态字；把返回的 0xXXXX 粘贴到左侧即可解析。" },
+  { id: "error", title: "读取 1 号从站错误码", command: "ethercat upload -p 1 0x603F 0x00 -t uint16", description: "读取当前错误码。错误码定义以具体驱动器手册为准。" },
+];
+const commands = [
+  { name: "alias", description: "写入从站别名地址", popularity: "" },
+  { name: "config", description: "显示从站配置", popularity: "★" },
+  { name: "crc", description: "读 CRC 错误寄存器，判断通信质量", popularity: "★" },
+  { name: "cstruct", description: "生成从站 PDO 信息的 C 语言结构", popularity: "" },
+  { name: "data", description: "输出二进制域过程数据", popularity: "" },
+  { name: "debug", description: "设置主站调试级别", popularity: "" },
+  { name: "diag", description: "输出从站 ESC 错误寄存器", popularity: "★" },
+  { name: "domains", description: "显示已配置的域", popularity: "" },
+  { name: "download", description: "向从站写 SDO 条目", popularity: "" },
+  { name: "foe_read", description: "通过 FoE 从从站读文件", popularity: "" },
+  { name: "foe_write", description: "通过 FoE 向从站写文件", popularity: "" },
+  { name: "graph", description: "输出总线拓扑图", popularity: "★" },
+  { name: "master", description: "显示主站和以太网设备信息", popularity: "★★" },
+  { name: "pcap", description: "输出二进制 pcap 抓包数据", popularity: "" },
+  { name: "pdos", description: "列出同步管理器、PDO 分配与映射", popularity: "★" },
+  { name: "reg_read", description: "读从站寄存器", popularity: "" },
+  { name: "reg_write", description: "写从站寄存器", popularity: "" },
+  { name: "reg_rdwr", description: "读写从站寄存器", popularity: "" },
+  { name: "reboot", description: "请求从站硬件重启", popularity: "" },
+  { name: "rescan", description: "重新扫描总线", popularity: "★" },
+  { name: "sdos", description: "列出 SDO 字典", popularity: "★" },
+  { name: "sii_read", description: "读从站 SII 内容（厂商、型号）", popularity: "★" },
+  { name: "sii_write", description: "写从站 SII 内容", popularity: "" },
+  { name: "slaves", description: "显示总线上的从站", popularity: "★★" },
+  { name: "soe_read", description: "读从站 SoE IDN", popularity: "" },
+  { name: "soe_write", description: "写从站 SoE IDN", popularity: "" },
+  { name: "states", description: "请求 / 查看应用层状态", popularity: "★" },
+  { name: "upload", description: "从从站读 SDO 条目", popularity: "★" },
+  { name: "version", description: "显示版本信息", popularity: "" },
+  { name: "xml", description: "生成从站信息 XML", popularity: "★" },
+];
+const stateDefinitions = {
+  0x0000: { label: "未准备切换", english: "Not ready to switch on", description: "驱动器正在初始化，尚不能接受使能流程。" },
+  0x0040: { label: "切换使能已禁用", english: "Switch on disabled", description: "驱动器未允许切换到使能，通常需要按 CiA 402 控制字流程解除禁用。" },
+  0x0021: { label: "准备切换到使能", english: "Ready to switch on", description: "驱动器已就绪，但尚未切换为 Switched on / Operation enabled。" },
+  0x0023: { label: "已切换使能", english: "Switched on", description: "驱动器已切换使能，但未进入 Operation enabled。" },
+  0x0027: { label: "操作使能", english: "Operation enabled", description: "驱动器已按 CiA 402 进入操作使能，可以在当前模式下执行运动指令。" },
+  0x0007: { label: "快速停止激活", english: "Quick stop active", description: "驱动器正处于快速停止状态；恢复流程取决于控制字与驱动器参数。" },
+  0x000f: { label: "故障反应激活", english: "Fault reaction active", description: "驱动器正在执行故障反应，随后通常会进入 Fault。" },
+  0x0008: { label: "故障", english: "Fault", description: "驱动器处于故障状态。先读取 0x603F 和驱动器告警信息，再按要求执行故障复位。" },
+};
+const bitDefinitions = [
+  { bit: 0, name: "Ready to switch on", detail: "驱动器已准备好进入使能流程" },
+  { bit: 1, name: "Switched on", detail: "驱动器已切换使能" },
+  { bit: 2, name: "Operation enabled", detail: "驱动器已进入操作使能" },
+  { bit: 3, name: "Fault", detail: "故障有效" },
+  { bit: 4, name: "Voltage enabled", detail: "功率级电压已使能" },
+  { bit: 5, name: "Quick stop", detail: "快速停止未激活 / 允许正常运行" },
+  { bit: 6, name: "Switch on disabled", detail: "切换使能被禁用" },
+  { bit: 7, name: "Warning", detail: "存在警告" },
+  { bit: 8, name: "Manufacturer specific", detail: "厂商自定义" },
+  { bit: 9, name: "Remote", detail: "由远程控制接口控制" },
+  { bit: 10, name: "Target reached", detail: "目标到达（模式相关）" },
+  { bit: 11, name: "Internal limit active", detail: "内部限位生效" },
+  { bit: 12, name: "Operation mode specific", detail: "运行模式相关，需查驱动器手册" },
+  { bit: 13, name: "Manufacturer specific", detail: "厂商自定义" },
+  { bit: 14, name: "Operation mode specific", detail: "运行模式相关，需查驱动器手册" },
+  { bit: 15, name: "Manufacturer specific", detail: "厂商自定义" },
+];
+const decodedStatus = computed(() => {
+  if (statusError.value || statusValue.value === null) return null;
+  const value = statusValue.value;
+  const masked = value & 0x006f;
+  return {
+    value,
+    hex: formatHex(value),
+    maskedHex: formatHex(masked),
+    state: stateDefinitions[masked] ?? { label: "非标准组合", english: "Vendor / mode specific", description: "基础 CiA 402 状态位不是标准状态组合；请结合驱动器手册及模式相关位判断。" },
+    activeBits: bitDefinitions.filter(({ bit }) => (value & (1 << bit)) !== 0),
+  };
+});
 const filteredObjects = computed(() => {
   const keywords = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return objects.filter((object) => {
@@ -134,6 +282,38 @@ watch([query, direction], () => {
 function setDirection(value) {
   direction.value = value;
 }
+
+function formatHex(value) {
+  return `0x${value.toString(16).toUpperCase().padStart(4, "0")}`;
+}
+
+function decodeStatus() {
+  const hexadecimal = [...statusInput.value.matchAll(/0x([0-9a-f]{1,4})\b/gi)].at(-1);
+  const decimal = statusInput.value.trim().match(/^\d+$/);
+  const value = hexadecimal ? Number.parseInt(hexadecimal[1], 16) : decimal ? Number.parseInt(decimal[0], 10) : Number.NaN;
+  if (!Number.isInteger(value) || value < 0 || value > 0xffff) {
+    statusError.value = "请输入 0x0000–0xFFFF，或粘贴包含该十六进制值的 ethercat upload 输出。";
+    statusValue.value = null;
+    return;
+  }
+  statusError.value = "";
+  statusValue.value = value;
+}
+
+function loadStatusSample(sample) {
+  statusInput.value = sample;
+  decodeStatus();
+}
+
+async function copyCommand(command) {
+  try {
+    await navigator.clipboard.writeText(command.command);
+    copiedCommand.value = command.id;
+    window.setTimeout(() => { if (copiedCommand.value === command.id) copiedCommand.value = ""; }, 1800);
+  } catch {
+    copiedCommand.value = "";
+  }
+}
 </script>
 
 <style scoped>
@@ -152,6 +332,53 @@ h2 { margin: 0; font-size: 17px; }
 .direction-heading span { font-size: 12px; font-weight: 700; }
 .data-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 17px; font-weight: 700; }
 .direction-card p:last-child { margin-bottom: 0; font-size: 13px; }
+.diagnostic-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr); gap: 16px; }
+.status-decoder, .read-panel { padding: 20px; }
+.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.section-heading h2 { margin-top: 5px; }
+.object-tag { flex-shrink: 0; padding: 4px 8px; border-radius: 5px; background: #f1f5f9; color: #475569; font: 700 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.section-intro { margin: 14px 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.section-intro code, .state-explanation code, dd code { color: #1e3a8a; font: 700 .95em/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.status-input-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #475569; }
+.status-input-row { display: flex; gap: 8px; }
+.status-input-row input { flex: 1; width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; outline: none; color: var(--text); font: 600 14px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.status-input-row input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #dbeafe; }
+.primary-button { min-height: 42px; padding: 0 15px; border: 1px solid #1d4ed8; border-radius: 7px; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+.primary-button:hover { background: #1d4ed8; }
+.status-error { margin: 10px 0 0; color: #b91c1c; font-size: 13px; }
+.decode-result { margin-top: 14px; padding: 14px; border: 1px solid #bae6fd; border-radius: 8px; background: #f0f9ff; }
+.state-summary { display: flex; align-items: center; gap: 12px; }
+.hex-value { padding: 7px 9px; border-radius: 6px; background: #0f172a; color: #e0f2fe; font: 800 17px/1.1 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.state-summary strong, .state-summary span { display: block; }
+.state-summary strong { color: #0c4a6e; font-size: 16px; }
+.state-summary div span { margin-top: 3px; color: #64748b; font-size: 12px; }
+.state-explanation { margin: 10px 0; color: #334155; font-size: 13px; line-height: 1.6; }
+.decode-meta { display: flex; flex-wrap: wrap; gap: 12px; color: #64748b; font-size: 12px; }
+.bit-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 13px 0 0; padding: 12px 0 0; border-top: 1px solid #bae6fd; list-style: none; }
+.bit-list li { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 7px; min-width: 0; }
+.bit-list code { grid-row: span 2; padding: 2px 4px; border-radius: 3px; background: #dbeafe; color: #1e40af; font-size: 11px; white-space: nowrap; }
+.bit-list span { overflow: hidden; color: #334155; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.bit-list small { color: #64748b; font-size: 11px; line-height: 1.35; }
+.sample-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.sample-row button { padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: #334155; font: 600 12px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; cursor: pointer; }
+.sample-row button:hover { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+.command-list { display: grid; gap: 9px; }
+.command-item { padding: 10px; border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; }
+.command-copy-row { display: flex; align-items: center; gap: 8px; }
+.command-copy-row code { flex: 1; min-width: 0; color: #1e3a8a; font-size: 12px; overflow-wrap: anywhere; }
+.command-copy-row button { width: 29px; height: 29px; display: grid; flex-shrink: 0; place-items: center; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #475569; cursor: pointer; }
+.command-copy-row button:hover { color: #1d4ed8; border-color: #93c5fd; }
+.command-item strong { display: block; margin-top: 7px; font-size: 13px; }
+.command-item p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.command-reference { overflow: hidden; }
+.command-heading { padding: 20px 20px 12px; }
+.command-table-scroll { overflow-x: auto; }
+.command-table { min-width: 560px; }
+.command-table td { padding: 10px 18px; font-size: 13px; }
+.command-table td:first-child { width: 150px; }
+.popularity { color: #94a3b8; font-weight: 800; letter-spacing: 1px; }
+.popularity:not(.top) { color: #d97706; }
+.popularity.top { color: #d97706; }
 .table-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 20px 12px; }
 .search-field { display: flex; align-items: center; gap: 8px; width: min(360px, 100%); padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
 .search-field:focus-within { border-color: var(--primary); outline: 2px solid #dbeafe; }
@@ -188,7 +415,9 @@ dd { margin: 0; color: var(--muted); line-height: 1.7; }
 @media (max-width: 760px) {
   .ethercat-tool { gap: 12px; }
   .direction-cards { grid-template-columns: 1fr; gap: 12px; }
+  .diagnostic-grid { grid-template-columns: 1fr; gap: 12px; }
   .reference-header, .direction-card, .notes-panel { padding: 16px; }
+  .status-decoder, .read-panel { padding: 16px; }
   h1 { font-size: 21px; }
   .reference-header p { font-size: 13px; }
   .data-flow { margin: 12px 0 8px; gap: 8px; font-size: 15px; }
@@ -202,6 +431,9 @@ dd { margin: 0; color: var(--muted); line-height: 1.7; }
   .direction-filter button { min-height: 44px; padding: 8px 4px; font-size: 12px; }
   .direction-filter button:first-child { grid-column: 1 / -1; }
   .table-scroll { display: none; }
+  .command-heading { padding: 16px 16px 12px; }
+  .command-table-scroll { display: block; }
+  .bit-list { grid-template-columns: 1fr; }
   .mobile-objects { display: grid; gap: 12px; margin: 0; padding: 0 16px 16px; list-style: none; }
   .object-card { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
   .object-card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
