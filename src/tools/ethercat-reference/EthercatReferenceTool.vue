@@ -1,12 +1,33 @@
 <template>
-  <main class="ethercat-tool">
-    <section class="reference-header panel">
+  <main class="ethercat-page">
+    <aside class="ethercat-toc panel" aria-label="本页目录">
+      <div class="toc-heading">
+        <span class="eyebrow">本页目录</span>
+        <span class="toc-caption">快速跳转</span>
+      </div>
+      <nav class="toc-nav">
+        <a v-for="item in tocItems.filter(({ id }) => id !== 'commands')" :key="item.id" :href="`#${item.id}`" :class="{ active: activeSection === item.id }" :aria-current="activeSection === item.id ? 'location' : undefined">
+          <span class="toc-index">{{ item.index }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+        <button class="toc-command-link" type="button" :class="{ active: activeSection === 'commands' }" :aria-current="activeSection === 'commands' ? 'location' : undefined" @click="openCommandDialog">
+          <span class="toc-index">04</span>
+          <span>常用命令速查</span>
+        </button>
+      </nav>
+    </aside>
+
+    <div class="ethercat-tool">
+    <section class="reference-header panel" id="overview">
       <div class="eyebrow"><Network :size="18" /><span>ETHERCAT / CiA 402</span></div>
-      <h1>EtherCAT 常用对象速查</h1>
+      <div class="reference-title-row">
+        <h1>EtherCAT 常用对象速查</h1>
+        <button class="command-open-button" type="button" @click="openCommandDialog"><Terminal :size="17" />常用命令</button>
+      </div>
       <p>以 PLC / 主站视角区分输入与输出，查看伺服驱动器常用对象。</p>
     </section>
 
-    <section class="direction-cards" aria-label="PDO 数据方向">
+    <section class="direction-cards" id="direction-overview" aria-label="PDO 数据方向">
       <article class="direction-card output-card">
         <div class="direction-heading"><h2>主站输出</h2><span>驱动器 RxPDO</span></div>
         <p class="data-flow">PLC / 主站 <ArrowRight :size="20" aria-hidden="true" /> 伺服驱动器</p>
@@ -19,7 +40,7 @@
       </article>
     </section>
 
-    <section class="diagnostic-grid" aria-label="EtherCAT 信息读取与状态字解析">
+    <section class="diagnostic-grid" id="diagnostics" aria-label="EtherCAT 信息读取与状态字解析">
       <article class="status-decoder panel">
         <div class="section-heading">
           <div>
@@ -71,20 +92,7 @@
       </article>
     </section>
 
-    <section class="command-reference panel" aria-labelledby="commands-title">
-      <div class="section-heading command-heading">
-        <div><div class="eyebrow"><Terminal :size="17" /><span>IGH ETHERCAT</span></div><h2 id="commands-title">常用命令速查</h2></div>
-        <span class="result-count">★ 推荐优先掌握</span>
-      </div>
-      <div class="command-table-scroll" role="region" aria-label="EtherCAT 命令速查表，可横向滚动" tabindex="0">
-        <table class="command-table">
-          <thead><tr><th scope="col">命令</th><th scope="col">用途</th><th scope="col">常用度</th></tr></thead>
-          <tbody><tr v-for="command in commands" :key="command.name"><td><code>{{ command.name }}</code></td><td>{{ command.description }}</td><td><span class="popularity" :class="{ top: command.popularity === '★★' }">{{ command.popularity || '—' }}</span></td></tr></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="objects-panel panel" aria-labelledby="objects-title">
+    <section class="objects-panel panel" id="objects" aria-labelledby="objects-title">
       <div class="table-toolbar">
         <h2 id="objects-title">常用对象</h2>
         <label class="search-field">
@@ -140,7 +148,7 @@
       <p class="table-note">¹ PDO 方向表示对象映射后的数据流向，不代表设备默认已映射或一定支持映射。索引使用十六进制表示。</p>
     </section>
 
-    <section class="notes-panel panel" aria-labelledby="notes-title">
+    <section class="notes-panel panel" id="notes" aria-labelledby="notes-title">
       <h2 id="notes-title">怎么理解 PDO 和 SDO？</h2>
       <dl>
         <div><dt>Rx / Tx 以驱动器为参照</dt><dd>Rx 是从站接收，对应主站输出；Tx 是从站发送，对应主站输入。上表统一采用主站视角。</dd></div>
@@ -150,16 +158,37 @@
         <div><dt>以设备 ESI 文件和手册为准</dt><dd>CiA 402 定义对象的标准含义。实际支持的对象、读写权限、PDO 映射、默认布局以及数值单位和缩放，需要核对具体驱动器。</dd></div>
       </dl>
     </section>
+    </div>
+
+    <dialog ref="commandDialog" class="command-dialog" aria-labelledby="commands-title" @click="handleDialogClick" @close="activeSection = 'overview'">
+      <section class="command-reference" id="commands">
+        <div class="section-heading command-heading">
+          <div><div class="eyebrow"><Terminal :size="17" /><span>IGH ETHERCAT</span></div><h2 id="commands-title">常用命令速查</h2></div>
+          <div class="dialog-heading-actions">
+            <span class="result-count">★ 推荐优先掌握</span>
+            <button class="dialog-close-button" type="button" aria-label="关闭常用命令速查" @click="closeCommandDialog"><X :size="19" /></button>
+          </div>
+        </div>
+        <div class="command-table-scroll" role="region" aria-label="EtherCAT 命令速查表，可横向滚动" tabindex="0">
+          <table class="command-table">
+            <thead><tr><th scope="col">命令</th><th scope="col">用途</th><th scope="col">常用度</th></tr></thead>
+            <tbody><tr v-for="command in commands" :key="command.name"><td><code>{{ command.name }}</code></td><td>{{ command.description }}</td><td><span class="popularity" :class="{ top: command.popularity === '★★' }">{{ command.popularity || '—' }}</span></td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </dialog>
   </main>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
-import { Activity, ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Network, Search, Server, Terminal } from "lucide-vue-next";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { Activity, ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Network, Search, Server, Terminal, X } from "lucide-vue-next";
 
 const query = ref("");
 const direction = ref("all");
 const currentPage = ref(1);
+const activeSection = ref("overview");
+const commandDialog = ref(null);
 const statusInput = ref("0x1237 4663");
 const statusError = ref("");
 const statusValue = ref(0x1237);
@@ -169,6 +198,14 @@ const filters = [
   { value: "all", label: "全部对象" },
   { value: "output", label: "主站输出 · RxPDO" },
   { value: "input", label: "主站输入 · TxPDO" },
+];
+const tocItems = [
+  { id: "overview", index: "01", label: "页面概览" },
+  { id: "direction-overview", index: "02", label: "PDO 数据方向" },
+  { id: "diagnostics", index: "03", label: "状态与信息读取" },
+  { id: "commands", index: "04", label: "常用命令速查" },
+  { id: "objects", index: "05", label: "CiA 402 常用对象" },
+  { id: "notes", index: "06", label: "PDO / SDO 说明" },
 ];
 const objects = [
   { index: "0x6040", name: "控制字", english: "Controlword", direction: "output", pdo: "RxPDO", description: "请求使能、停机、故障复位。" },
@@ -275,12 +312,45 @@ const pagedObjects = computed(() => {
   return filteredObjects.value.slice(start, start + pageSize);
 });
 
+let sectionObserver;
+
 watch([query, direction], () => {
   currentPage.value = 1;
 });
 
+onMounted(() => {
+  sectionObserver = new IntersectionObserver((entries) => {
+    const visibleEntry = entries
+      .filter((entry) => entry.isIntersecting)
+      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (visibleEntry) activeSection.value = visibleEntry.target.id;
+  }, { rootMargin: "-18% 0px -68%", threshold: [0, 0.25, 0.6] });
+
+  tocItems.forEach(({ id }) => {
+    const section = document.getElementById(id);
+    if (section) sectionObserver.observe(section);
+  });
+});
+
+onBeforeUnmount(() => {
+  sectionObserver?.disconnect();
+});
+
 function setDirection(value) {
   direction.value = value;
+}
+
+function openCommandDialog() {
+  activeSection.value = "commands";
+  commandDialog.value?.showModal();
+}
+
+function closeCommandDialog() {
+  commandDialog.value?.close();
+}
+
+function handleDialogClick(event) {
+  if (event.target === commandDialog.value) closeCommandDialog();
 }
 
 function formatHex(value) {
@@ -317,35 +387,55 @@ async function copyCommand(command) {
 </script>
 
 <style scoped>
-.ethercat-tool { width: min(1120px, 100%); min-width: 0; margin: 0 auto; display: grid; align-content: start; gap: 16px; padding-bottom: 24px; }
+.ethercat-page { width: min(1360px, 100%); min-width: 0; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1120px); align-items: start; justify-content: center; gap: 20px; }
+.ethercat-toc { position: sticky; top: 16px; padding: 18px 12px; }
+.toc-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 8px 12px; border-bottom: 1px solid var(--line); }
+.toc-heading .eyebrow { font-size: 13px; }
+.toc-caption { color: var(--muted); font-size: 12px; }
+.toc-nav { display: grid; gap: 4px; padding-top: 10px; }
+.toc-nav a { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 7px 8px; border-left: 2px solid transparent; border-radius: 0 6px 6px 0; color: var(--muted); font-size: 14px; font-weight: 650; text-decoration: none; transition: color .15s, background .15s, border-color .15s; }
+.toc-nav a:hover { background: #f8fafc; color: var(--text); }
+.toc-nav a.active { border-left-color: var(--primary); background: #eff6ff; color: #1d4ed8; }
+.toc-command-link { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 7px 8px; border: 0; border-left: 2px solid transparent; border-radius: 0 6px 6px 0; background: transparent; color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 650; line-height: 1.5; text-align: left; cursor: pointer; }
+.toc-command-link:hover { background: #f8fafc; color: var(--text); }
+.toc-command-link.active { border-left-color: var(--primary); background: #eff6ff; color: #1d4ed8; }
+.toc-command-link.active .toc-index { color: #2563eb; }
+.toc-index { min-width: 22px; color: #94a3b8; font: 700 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.toc-nav a.active .toc-index { color: #2563eb; }
+.ethercat-tool { width: 100%; min-width: 0; display: grid; align-content: start; gap: 16px; padding-bottom: 24px; font-size: 15px; }
 .panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
-.reference-header { padding: 22px; }
-.eyebrow { display: flex; align-items: center; gap: 7px; color: #0f766e; font-size: 12px; font-weight: 800; }
-h1 { margin: 6px 0; font-size: 24px; line-height: 1.3; }
+.reference-header { padding: 24px; scroll-margin-top: 20px; }
+.eyebrow { display: flex; align-items: center; gap: 7px; color: #0f766e; font-size: 13px; font-weight: 800; }
+h1 { margin: 7px 0; font-size: 28px; line-height: 1.3; }
 h2 { margin: 0; font-size: 17px; }
-.reference-header p { margin: 0; color: var(--muted); }
+.reference-title-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.reference-title-row h1 { min-width: 0; }
+.command-open-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 8px; min-height: 40px; padding: 0 13px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #1d4ed8; font-weight: 700; cursor: pointer; }
+.command-open-button:hover { border-color: #93c5fd; background: #dbeafe; }
+.reference-header p { margin: 0; color: var(--muted); font-size: 15px; }
+.direction-cards, .diagnostic-grid, .objects-panel, .notes-panel { scroll-margin-top: 20px; }
 .direction-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .direction-card { padding: 20px; border: 1px solid; border-radius: 8px; }
 .output-card { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
 .input-card { background: #f0fdfa; border-color: #99f6e4; color: #115e59; }
 .direction-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-.direction-heading span { font-size: 12px; font-weight: 700; }
-.data-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 17px; font-weight: 700; }
-.direction-card p:last-child { margin-bottom: 0; font-size: 13px; }
+.direction-heading span { font-size: 13px; font-weight: 700; }
+.data-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 18px; font-weight: 700; }
+.direction-card p:last-child { margin-bottom: 0; font-size: 14px; }
 .diagnostic-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr); gap: 16px; }
 .status-decoder, .read-panel { padding: 20px; }
 .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .section-heading h2 { margin-top: 5px; }
 .object-tag { flex-shrink: 0; padding: 4px 8px; border-radius: 5px; background: #f1f5f9; color: #475569; font: 700 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace; }
-.section-intro { margin: 14px 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.section-intro { margin: 14px 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .section-intro code, .state-explanation code, dd code { color: #1e3a8a; font: 700 .95em/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
-.status-input-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #475569; }
+.status-input-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: #475569; }
 .status-input-row { display: flex; gap: 8px; }
 .status-input-row input { flex: 1; width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; outline: none; color: var(--text); font: 600 14px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
 .status-input-row input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #dbeafe; }
 .primary-button { min-height: 42px; padding: 0 15px; border: 1px solid #1d4ed8; border-radius: 7px; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
 .primary-button:hover { background: #1d4ed8; }
-.status-error { margin: 10px 0 0; color: #b91c1c; font-size: 13px; }
+.status-error { margin: 10px 0 0; color: #b91c1c; font-size: 14px; }
 .decode-result { margin-top: 14px; padding: 14px; border: 1px solid #bae6fd; border-radius: 8px; background: #f0f9ff; }
 .state-summary { display: flex; align-items: center; gap: 12px; }
 .hex-value { padding: 7px 9px; border-radius: 6px; background: #0f172a; color: #e0f2fe; font: 800 17px/1.1 ui-monospace, SFMono-Regular, Consolas, monospace; }
@@ -370,11 +460,16 @@ h2 { margin: 0; font-size: 17px; }
 .command-copy-row button:hover { color: #1d4ed8; border-color: #93c5fd; }
 .command-item strong { display: block; margin-top: 7px; font-size: 13px; }
 .command-item p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.command-dialog { width: min(900px, calc(100vw - 40px)); max-width: none; max-height: min(82vh, 760px); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); box-shadow: 0 24px 80px rgba(15, 23, 42, .25); }
+.command-dialog::backdrop { background: rgba(15, 23, 42, .48); backdrop-filter: blur(2px); }
 .command-reference { overflow: hidden; }
+.dialog-heading-actions { display: flex; align-items: center; gap: 12px; }
+.dialog-close-button { width: 36px; height: 36px; display: grid; flex-shrink: 0; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #475569; cursor: pointer; }
+.dialog-close-button:hover { border-color: #cbd5e1; background: #f8fafc; color: var(--text); }
 .command-heading { padding: 20px 20px 12px; }
-.command-table-scroll { overflow-x: auto; }
+.command-table-scroll { max-height: calc(min(82vh, 760px) - 90px); overflow: auto; }
 .command-table { min-width: 560px; }
-.command-table td { padding: 10px 18px; font-size: 13px; }
+.command-table td { padding: 11px 18px; font-size: 14px; }
 .command-table td:first-child { width: 150px; }
 .popularity { color: #94a3b8; font-weight: 800; letter-spacing: 1px; }
 .popularity:not(.top) { color: #d97706; }
@@ -388,17 +483,17 @@ h2 { margin: 0; font-size: 17px; }
 .direction-filter button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--muted); cursor: pointer; }
 .direction-filter button:hover { border-color: var(--primary); }
 .direction-filter button.active { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-weight: 700; }
-.result-count { color: var(--muted); font-size: 12px; }
+.result-count { color: var(--muted); font-size: 13px; }
 .table-scroll { overflow-x: auto; }
 .mobile-objects { display: none; }
 .table-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 table { width: 100%; min-width: 800px; border-collapse: collapse; text-align: left; }
-th { padding: 12px 18px; background: #f8fafc; color: #475569; font-size: 12px; font-weight: 700; white-space: nowrap; }
-td { padding: 14px 18px; border-top: 1px solid #e8edf3; vertical-align: middle; }
+th { padding: 13px 18px; background: #f8fafc; color: #475569; font-size: 13px; font-weight: 700; white-space: nowrap; }
+td { padding: 15px 18px; border-top: 1px solid #e8edf3; vertical-align: middle; }
 tbody tr:hover { background: #f8fbff; }
 code { color: #1e3a8a; font: 700 15px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
 td strong { font-weight: 600; }
-.english-name { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.english-name { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
 .direction-badge { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .direction-badge.output { background: #eff6ff; color: #1d4ed8; }
 .direction-badge.input { background: #ccfbf1; color: #115e59; }
@@ -411,15 +506,24 @@ td strong { font-weight: 600; }
 .notes-panel { padding: 20px; }
 dl { display: grid; gap: 16px; margin: 18px 0 0; }
 dt { margin-bottom: 4px; font-weight: 700; }
-dd { margin: 0; color: var(--muted); line-height: 1.7; }
+dd { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.75; }
 @media (max-width: 760px) {
+  .ethercat-page { display: block; }
+  .ethercat-toc { position: sticky; z-index: 2; top: 12px; margin-bottom: 12px; padding: 12px; }
+  .toc-heading { padding: 0 4px 8px; }
+  .toc-nav { display: flex; overflow-x: auto; gap: 6px; padding-top: 8px; scrollbar-width: thin; }
+  .toc-nav a { flex: 0 0 auto; min-height: 36px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; white-space: nowrap; }
+  .toc-nav a.active { border-color: #93c5fd; }
+  .toc-command-link { flex: 0 0 auto; min-height: 36px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; white-space: nowrap; }
+  .toc-command-link.active { border-color: #93c5fd; }
+  .toc-index { display: none; }
   .ethercat-tool { gap: 12px; }
   .direction-cards { grid-template-columns: 1fr; gap: 12px; }
   .diagnostic-grid { grid-template-columns: 1fr; gap: 12px; }
   .reference-header, .direction-card, .notes-panel { padding: 16px; }
   .status-decoder, .read-panel { padding: 16px; }
-  h1 { font-size: 21px; }
-  .reference-header p { font-size: 13px; }
+  h1 { font-size: 24px; }
+  .reference-header p { font-size: 14px; }
   .data-flow { margin: 12px 0 8px; gap: 8px; font-size: 15px; }
   .data-flow svg, .search-field svg { flex-shrink: 0; }
   .direction-card p:last-child { margin-top: 0; }
@@ -431,8 +535,12 @@ dd { margin: 0; color: var(--muted); line-height: 1.7; }
   .direction-filter button { min-height: 44px; padding: 8px 4px; font-size: 12px; }
   .direction-filter button:first-child { grid-column: 1 / -1; }
   .table-scroll { display: none; }
-  .command-heading { padding: 16px 16px 12px; }
-  .command-table-scroll { display: block; }
+  .command-dialog { width: calc(100vw - 24px); max-height: 86vh; }
+  .command-heading { align-items: center; padding: 16px 16px 12px; }
+  .dialog-heading-actions { gap: 8px; }
+  .dialog-heading-actions .result-count { display: none; }
+  .dialog-close-button { width: 40px; height: 40px; }
+  .command-table-scroll { max-height: calc(86vh - 78px); }
   .bit-list { grid-template-columns: 1fr; }
   .mobile-objects { display: grid; gap: 12px; margin: 0; padding: 0 16px 16px; list-style: none; }
   .object-card { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
