@@ -110,16 +110,17 @@
       </div>
       <div class="table-scroll" role="region" aria-label="CiA 402 常用对象表，可横向滚动" tabindex="0">
         <table>
-          <thead><tr><th scope="col">索引</th><th scope="col">对象名称</th><th scope="col">主站方向</th><th scope="col">PDO 方向¹</th><th scope="col">含义 / 用途</th></tr></thead>
+          <thead><tr><th scope="col">索引</th><th scope="col">对象名称</th><th scope="col">DataType</th><th scope="col">主站方向</th><th scope="col">PDO 方向¹</th><th scope="col">含义 / 用途</th></tr></thead>
           <tbody>
             <tr v-for="object in pagedObjects" :key="object.index">
               <td><code>{{ object.index }}</code></td>
               <td><strong>{{ object.name }}</strong><span class="english-name">{{ object.english }}</span></td>
+              <td><code class="datatype-code">{{ object.dataType }}</code><span class="bit-length">{{ object.bitLen }} bit</span></td>
               <td><span class="direction-badge" :class="object.direction">{{ object.direction === 'output' ? '主站输出' : '主站输入' }}</span></td>
               <td>{{ object.pdo }}</td>
               <td>{{ object.description }}</td>
             </tr>
-            <tr v-if="!filteredObjects.length"><td colspan="5" class="empty-state">没有匹配的对象，请尝试其他索引、名称或方向。</td></tr>
+            <tr v-if="!filteredObjects.length"><td colspan="6" class="empty-state">没有匹配的对象，请尝试其他索引、名称或方向。</td></tr>
           </tbody>
         </table>
       </div>
@@ -131,11 +132,33 @@
           </div>
           <h3>{{ object.name }}</h3>
           <span class="english-name">{{ object.english }}</span>
+          <p class="object-datatype">DataType：<strong>{{ object.dataType }}</strong>（{{ object.bitLen }} bit）</p>
           <p class="object-pdo">驱动器 PDO 方向¹：<strong>{{ object.pdo }}</strong></p>
           <p class="object-description">{{ object.description }}</p>
         </li>
       </ul>
       <p v-else class="mobile-objects empty-state">没有匹配的对象，请尝试其他索引、名称或方向。</p>
+      <section class="entry-builder" aria-labelledby="entry-builder-title">
+        <div class="entry-builder-heading">
+          <div>
+            <div class="eyebrow"><Copy :size="16" /><span>ENI / PDO XML</span></div>
+            <h3 id="entry-builder-title">快捷复制 Entry</h3>
+          </div>
+          <span class="result-count">输入索引自动生成</span>
+        </div>
+        <div class="entry-builder-controls">
+          <label for="entry-index-input">索引</label>
+          <input id="entry-index-input" v-model="entryIndexInput" type="text" inputmode="text" placeholder="例如 0x6040" autocomplete="off" />
+          <label for="entry-subindex-input">SubIndex</label>
+          <input id="entry-subindex-input" v-model="entrySubIndexInput" type="text" inputmode="numeric" placeholder="0" autocomplete="off" />
+          <button class="primary-button" type="button" @click="copyEntryXml"><Check v-if="entryCopied" :size="16" />{{ entryCopied ? '已复制' : '复制 Entry' }}</button>
+        </div>
+        <p v-if="entryError" class="entry-error" role="alert">{{ entryError }}</p>
+        <div v-else class="entry-preview-wrap">
+          <div class="entry-match">{{ entryObject ? `${entryObject.name} · ${entryObject.dataType} · ${entryObject.bitLen} bit` : '未匹配标准对象，按当前输入生成' }}</div>
+          <pre class="entry-preview"><code>{{ entryXml }}</code></pre>
+        </div>
+      </section>
       <nav v-if="totalPages > 1" class="pagination" aria-label="对象表分页">
         <button class="page-button" type="button" title="上一页" aria-label="上一页" :disabled="currentPage === 1" @click="currentPage -= 1">
           <ChevronLeft :size="18" />
@@ -193,6 +216,10 @@ const statusInput = ref("0x1237 4663");
 const statusError = ref("");
 const statusValue = ref(0x1237);
 const copiedCommand = ref("");
+const entryIndexInput = ref("0x6040");
+const entrySubIndexInput = ref("0");
+const entryCopied = ref(false);
+const entryError = ref("");
 const pageSize = 10;
 const filters = [
   { value: "all", label: "全部对象" },
@@ -208,17 +235,18 @@ const tocItems = [
   { id: "notes", index: "06", label: "PDO / SDO 说明" },
 ];
 const objects = [
-  { index: "0x6040", name: "控制字", english: "Controlword", direction: "output", pdo: "RxPDO", description: "请求使能、停机、故障复位。" },
-  { index: "0x6060", name: "运行模式设置", english: "Modes of operation", direction: "output", pdo: "RxPDO", description: "请求位置、速度、转矩等运行模式。" },
-  { index: "0x607A", name: "目标位置", english: "Target position", direction: "output", pdo: "RxPDO", description: "主站下发的位置指令。" },
-  { index: "0x60FF", name: "目标速度", english: "Target velocity", direction: "output", pdo: "RxPDO", description: "主站下发的速度指令。" },
-  { index: "0x6071", name: "目标转矩", english: "Target torque", direction: "output", pdo: "RxPDO", description: "主站下发的转矩指令。" },
-  { index: "0x6041", name: "状态字", english: "Statusword", direction: "input", pdo: "TxPDO", description: "反馈驱动器的使能、运行、故障等状态。" },
-  { index: "0x6061", name: "运行模式显示", english: "Modes of operation display", direction: "input", pdo: "TxPDO", description: "反馈驱动器实际采用的运行模式。" },
-  { index: "0x6064", name: "实际位置", english: "Position actual value", direction: "input", pdo: "TxPDO", description: "驱动器的位置反馈。" },
-  { index: "0x606C", name: "实际速度", english: "Velocity actual value", direction: "input", pdo: "TxPDO", description: "驱动器的速度反馈，单位与缩放以手册为准。" },
-  { index: "0x6077", name: "实际转矩", english: "Torque actual value", direction: "input", pdo: "TxPDO", description: "驱动器的转矩反馈。" },
-  { index: "0x603F", name: "错误码", english: "Error code", direction: "input", pdo: "TxPDO（若支持）", description: "查看故障原因；也可通过 SDO 按需读取。" },
+  { index: "0x6040", name: "控制字", english: "Controlword", dataType: "UINT16", bitLen: 16, direction: "output", pdo: "RxPDO", description: "请求使能、停机、故障复位。" },
+  { index: "0x6060", name: "运行模式设置", english: "Modes of operation", dataType: "INT8", bitLen: 8, direction: "output", pdo: "RxPDO", description: "请求位置、速度、转矩等运行模式。" },
+  { index: "0x607A", name: "目标位置", english: "Target position", dataType: "INT32", bitLen: 32, direction: "output", pdo: "RxPDO", description: "主站下发的位置指令。" },
+  { index: "0x60FF", name: "目标速度", english: "Target velocity", dataType: "INT32", bitLen: 32, direction: "output", pdo: "RxPDO", description: "主站下发的速度指令。" },
+  { index: "0x6071", name: "目标转矩", english: "Target torque", dataType: "INT16", bitLen: 16, direction: "output", pdo: "RxPDO", description: "主站下发的转矩指令。" },
+  { index: "0x60FE", name: "数字输出", english: "Digital outputs", dataType: "UINT32", bitLen: 32, direction: "output", pdo: "RxPDO", description: "主站输出数字量，常用于抱闸、通用 IO 或厂商自定义输出。具体位定义以驱动器手册为准。" },
+  { index: "0x6041", name: "状态字", english: "Statusword", dataType: "UINT16", bitLen: 16, direction: "input", pdo: "TxPDO", description: "反馈驱动器的使能、运行、故障等状态。" },
+  { index: "0x6061", name: "运行模式显示", english: "Modes of operation display", dataType: "INT8", bitLen: 8, direction: "input", pdo: "TxPDO", description: "反馈驱动器实际采用的运行模式。" },
+  { index: "0x6064", name: "实际位置", english: "Position actual value", dataType: "INT32", bitLen: 32, direction: "input", pdo: "TxPDO", description: "驱动器的位置反馈。" },
+  { index: "0x606C", name: "实际速度", english: "Velocity actual value", dataType: "INT32", bitLen: 32, direction: "input", pdo: "TxPDO", description: "驱动器的速度反馈，单位与缩放以手册为准。" },
+  { index: "0x6077", name: "实际转矩", english: "Torque actual value", dataType: "INT16", bitLen: 16, direction: "input", pdo: "TxPDO", description: "驱动器的转矩反馈。" },
+  { index: "0x603F", name: "错误码", english: "Error code", dataType: "UINT16", bitLen: 16, direction: "input", pdo: "TxPDO（若支持）", description: "查看故障原因；也可通过 SDO 按需读取。" },
 ];
 const readCommands = [
   { id: "master", title: "主站与网卡信息", command: "ethercat master", description: "查看主站状态、链路状态、工作计数器与绑定的以太网设备。" },
@@ -302,7 +330,7 @@ const filteredObjects = computed(() => {
   const keywords = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return objects.filter((object) => {
     const matchesDirection = direction.value === "all" || direction.value === object.direction;
-    const content = `${object.index} ${object.name} ${object.english} ${object.pdo} ${object.description}`.toLowerCase();
+    const content = `${object.index} ${object.name} ${object.english} ${object.dataType} ${object.pdo} ${object.description}`.toLowerCase();
     return matchesDirection && keywords.every((keyword) => content.includes(keyword));
   });
 });
@@ -310,6 +338,18 @@ const totalPages = computed(() => Math.max(1, Math.ceil(filteredObjects.value.le
 const pagedObjects = computed(() => {
   const start = (currentPage.value - 1) * pageSize;
   return filteredObjects.value.slice(start, start + pageSize);
+});
+const entryObject = computed(() => {
+  const normalized = normalizeObjectIndex(entryIndexInput.value);
+  return objects.find((object) => object.index.toUpperCase() === normalized);
+});
+const entryXml = computed(() => {
+  const normalized = normalizeObjectIndex(entryIndexInput.value);
+  const dataType = entryObject.value?.dataType ?? "UINT16";
+  const bitLen = entryObject.value?.bitLen ?? 16;
+  const subIndex = entrySubIndexInput.value.trim() || "0";
+  if (!normalized) return "<Entry>\n  <Index>#x6040</Index>\n  <SubIndex>0</SubIndex>\n  <BitLen>16</BitLen>\n  <Name></Name>\n  <DataType>UINT16</DataType>\n</Entry>";
+  return `<Entry>\n  <Index>#x${normalized.slice(2)}</Index>\n  <SubIndex>${subIndex}</SubIndex>\n  <BitLen>${bitLen}</BitLen>\n  <Name>${entryObject.value?.name ?? ""}</Name>\n  <DataType>${dataType}</DataType>\n</Entry>`;
 });
 
 let sectionObserver;
@@ -338,6 +378,12 @@ onBeforeUnmount(() => {
 
 function setDirection(value) {
   direction.value = value;
+}
+
+function normalizeObjectIndex(value) {
+  const trimmed = value.trim().replace(/^#?x/i, "0x");
+  if (!/^0x[0-9a-f]{1,4}$/i.test(trimmed)) return "";
+  return `0x${trimmed.slice(2).padStart(4, "0")}`.toUpperCase();
 }
 
 function openCommandDialog() {
@@ -384,6 +430,29 @@ async function copyCommand(command) {
     copiedCommand.value = "";
   }
 }
+
+async function copyEntryXml() {
+  const normalized = normalizeObjectIndex(entryIndexInput.value);
+  if (!normalized) {
+    entryError.value = "请输入有效索引，例如 0x6040。";
+    entryCopied.value = false;
+    return;
+  }
+  if (!/^\d+$/.test(entrySubIndexInput.value.trim() || "0")) {
+    entryError.value = "SubIndex 请输入十进制数字。";
+    entryCopied.value = false;
+    return;
+  }
+  entryError.value = "";
+  try {
+    await navigator.clipboard.writeText(entryXml.value);
+    entryCopied.value = true;
+    window.setTimeout(() => { entryCopied.value = false; }, 1800);
+  } catch {
+    entryError.value = "浏览器未允许自动复制，请手动选中下方 XML。";
+    entryCopied.value = false;
+  }
+}
 </script>
 
 <style scoped>
@@ -422,6 +491,8 @@ h2 { margin: 0; font-size: 17px; }
 .direction-heading span { font-size: 13px; font-weight: 700; }
 .data-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 18px; font-weight: 700; }
 .direction-card p:last-child { margin-bottom: 0; font-size: 14px; }
+.datatype-code { display: block; color: #0f766e; font-size: 13px; }
+.bit-length { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
 .diagnostic-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr); gap: 16px; }
 .status-decoder, .read-panel { padding: 20px; }
 .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -460,6 +531,19 @@ h2 { margin: 0; font-size: 17px; }
 .command-copy-row button:hover { color: #1d4ed8; border-color: #93c5fd; }
 .command-item strong { display: block; margin-top: 7px; font-size: 13px; }
 .command-item p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.entry-builder { margin-top: 4px; padding: 18px 20px 20px; border-top: 1px solid var(--line); background: #fbfdff; }
+.entry-builder-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.entry-builder-heading h3 { margin: 5px 0 0; font-size: 16px; }
+.entry-builder-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.entry-builder-controls label { color: #475569; font-size: 12px; font-weight: 700; }
+.entry-builder-controls input { width: 124px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; outline: none; color: var(--text); font: 600 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.entry-builder-controls input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #dbeafe; }
+.entry-builder-controls .primary-button { min-height: 38px; margin-left: auto; }
+.entry-preview-wrap { margin-top: 12px; }
+.entry-match { margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+.entry-preview { max-height: 220px; margin: 0; padding: 13px 15px; overflow: auto; border: 1px solid #dbeafe; border-radius: 7px; background: #0f172a; color: #dbeafe; font: 12px/1.7 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; }
+.entry-preview code { color: inherit; font: inherit; }
+.entry-error { margin: 10px 0 0; color: #b91c1c; font-size: 13px; }
 .command-dialog { width: min(900px, calc(100vw - 40px)); max-width: none; max-height: min(82vh, 760px); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); box-shadow: 0 24px 80px rgba(15, 23, 42, .25); }
 .command-dialog::backdrop { background: rgba(15, 23, 42, .48); backdrop-filter: blur(2px); }
 .command-reference { overflow: hidden; }
@@ -522,6 +606,9 @@ dd { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.75; }
   .diagnostic-grid { grid-template-columns: 1fr; gap: 12px; }
   .reference-header, .direction-card, .notes-panel { padding: 16px; }
   .status-decoder, .read-panel { padding: 16px; }
+  .entry-builder { padding: 16px; }
+  .entry-builder-controls .primary-button { width: 100%; margin-left: 0; }
+  .entry-builder-controls input { flex: 1; min-width: 100px; }
   h1 { font-size: 24px; }
   .reference-header p { font-size: 14px; }
   .data-flow { margin: 12px 0 8px; gap: 8px; font-size: 15px; }

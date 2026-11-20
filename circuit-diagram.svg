@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
+  <title id="title">急停开关接入 IO DIN1 电路图</title>
+  <desc id="desc">24V 正极经急停 13-14 触点、转接端子 KEY 1-2 接至 IO DIN1，IO S1 返回 0V 负极。</desc>
+  <defs>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #172b36; }
+      .wire { fill: none; stroke: #263f4c; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+      .node { fill: #263f4c; }
+      .device { fill: #fff; stroke: #345563; stroke-width: 3; }
+      .subtle { fill: #617680; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#263f4c" />
+    </marker>
+  </defs>
+
+  <rect width="1440" height="760" fill="#f5f8f7" />
+  <text x="88" y="82" font-size="34" font-weight="700">急停回路接线图</text>
+  <text x="88" y="120" font-size="18" class="subtle">24V+ → 急停常闭触点 → 转接端子 → IO DIN1；IO S1 回 0V-</text>
+
+  <!-- Supply and series path -->
+  <text x="88" y="282" font-size="24" font-weight="700">24V+</text>
+  <path class="wire" d="M 165 274 H 230" />
+  <circle class="node" cx="230" cy="274" r="7" />
+
+  <!-- Emergency stop contact -->
+  <path class="wire" d="M 230 274 H 278 M 420 274 H 468" />
+  <rect class="device" x="278" y="218" width="142" height="112" rx="6" />
+  <text x="349" y="252" font-size="19" font-weight="700" text-anchor="middle">急停</text>
+  <text x="304" y="305" font-size="16" text-anchor="middle">13</text>
+  <text x="394" y="305" font-size="16" text-anchor="middle">14</text>
+  <circle cx="304" cy="274" r="5" fill="#345563" />
+  <circle cx="394" cy="274" r="5" fill="#345563" />
+  <path d="M 309 270 L 389 270" stroke="#345563" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Adapter terminals -->
+  <path class="wire" d="M 468 274 H 516 M 624 274 H 672" />
+  <rect class="device" x="516" y="218" width="108" height="112" rx="6" />
+  <text x="570" y="247" font-size="17" font-weight="700" text-anchor="middle">转接端子</text>
+  <text x="540" y="301" font-size="16" text-anchor="middle">KEY:1</text>
+  <text x="600" y="301" font-size="16" text-anchor="middle">KEY:2</text>
+  <circle cx="540" cy="274" r="5" fill="#345563" />
+  <circle cx="600" cy="274" r="5" fill="#345563" />
+  <path class="wire" d="M 540 274 H 600" />
+
+  <!-- IO input -->
+  <path class="wire" d="M 672 274 H 770" />
+  <circle class="node" cx="770" cy="274" r="7" />
+  <rect class="device" x="770" y="190" width="310" height="236" rx="8" />
+  <text x="925" y="232" font-size="22" font-weight="700" text-anchor="middle">IO 模块</text>
+  <line x1="770" y1="252" x2="1080" y2="252" stroke="#d7e1e1" stroke-width="2" />
+  <text x="806" y="282" font-size="18" font-weight="700">DIN1</text>
+  <text x="806" y="318" font-size="15" class="subtle">数字量输入</text>
+  <circle cx="770" cy="274" r="5" fill="#345563" />
+  <path class="wire" d="M 770 274 H 806" />
+  <circle class="node" cx="925" cy="426" r="7" />
+  <text x="806" y="391" font-size="18" font-weight="700">S1</text>
+  <text x="806" y="414" font-size="15" class="subtle">输入公共端 / 返回端</text>
+  <path class="wire" d="M 925 426 V 522 H 230 V 274" />
+  <circle class="node" cx="230" cy="522" r="7" />
+  <path class="wire" d="M 230 522 H 165" />
+  <text x="88" y="531" font-size="24" font-weight="700">0V-</text>
+
+  <!-- Direction cue and legend -->
+  <path d="M 700 274 H 746" stroke="#263f4c" stroke-width="2" marker-end="url(#arrow)" />
+  <rect x="88" y="602" width="1264" height="88" rx="6" fill="#e8efed" />
+  <text x="116" y="638" font-size="17" font-weight="700">回路路径</text>
+  <text x="116" y="667" font-size="17">24V+ → 急停 13-14 → 转接 KEY:1-KEY:2 → IO DIN1 → IO S1 → 0V-</text>
+</svg>
