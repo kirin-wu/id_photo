@@ -135,6 +135,7 @@ onBeforeUnmount(() => {
 .modbus-address-shell .back-btn { flex-shrink: 0; }
 
 @media (max-width: 760px) {
+  .modbus-address-shell { padding-inline: 0; }
   .tool-topbar {
     flex-wrap: wrap;
     gap: 8px;

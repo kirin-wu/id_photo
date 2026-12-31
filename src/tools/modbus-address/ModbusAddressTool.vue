@@ -39,7 +39,7 @@
         </aside>
 
         <header class="list-heading">
-          <h2>{{ addressQuery ? '跨分类地址搜索' : group === 'details' ? '详细地址表' : group === 'all' ? '全部地址' : group || '全部主要功能' }}</h2>
+          <h2 ref="resultsHeading" tabindex="-1">{{ addressQuery ? '跨分类地址搜索' : group === 'details' ? '详细地址表' : group === 'all' ? '全部地址' : group || '全部主要功能' }}</h2>
           <input v-model="query" aria-label="搜索地址或描述功能" type="search" placeholder="输入地址或描述功能，如「所有机器人上电」" />
           <a class="source-download" :href="sourceWorkbookUrl" download="Modbus地址列表码 V1.0.1.xlsx">下载源表</a>
         </header>
@@ -87,8 +87,8 @@
 
         <footer class="pagination">
           <span aria-live="polite">{{ matches.length }} 条 · {{ page }} / {{ pageCount }} 页</span>
-          <button type="button" :disabled="page === 1" @click="page--">上一页</button>
-          <button type="button" :disabled="page === pageCount" @click="page++">下一页</button>
+          <button type="button" :disabled="page === 1" @click="changePage(-1)">上一页</button>
+          <button type="button" :disabled="page === pageCount" @click="changePage(1)">下一页</button>
         </footer>
       </section>
 
@@ -160,6 +160,7 @@ const selected = ref(null);
 const detailHistory = ref([]);
 const detailDialog = ref(null);
 const resultsPanel = ref(null);
+const resultsHeading = ref(null);
 const detailPanel = ref(null);
 const pageSize = 16;
 const searchFunctions = createAddressSearch(records);
@@ -220,6 +221,15 @@ const relationSections = computed(() => {
     { title: "被这些功能引用", records: links.usedBy },
   ].filter(section => section.text || section.records?.length);
 });
+
+async function changePage(offset) {
+  page.value += offset;
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    await nextTick();
+    resultsHeading.value.focus({ preventScroll: true });
+    resultsHeading.value.scrollIntoView({ block: "start" });
+  }
+}
 
 async function open(record) {
   if (detailDialog.value.open && selected.value && record.id !== selected.value.id) {
@@ -323,7 +333,16 @@ h3 { font-size: 14px; }
   .filters.expanded { display: grid; gap: 10px; padding: 8px 14px 14px; }
   .radio-filter { display: flex; flex-wrap: wrap; }
   .list-heading { padding: 12px; flex-wrap: wrap; }
-  .list-heading input { order: 1; flex: 1 1 100%; min-width: 0; }
+  .list-heading input { order: 1; flex: 1 1 100%; min-width: 0; font-size: 16px; }
+  .list-heading h2 { scroll-margin-top: 12px; }
+  .radio-filter label, .record-button, .source-download { display: inline-flex; align-items: center; min-height: 44px; }
+  .source-download { padding-inline: 6px; }
+  .filters select { min-height: 44px; font-size: 16px; }
+  .record-button { width: 100%; color: var(--primary); }
+  .detail-toolbar button, .relation-button { min-height: 44px; }
+  .detail-dialog { max-height: 90dvh; }
+  .details { overscroll-behavior: contain; }
+  .pagination span { margin-inline-end: auto; }
   table, tbody { display: block; }
   thead, .ordinal { display: none; }
   tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
