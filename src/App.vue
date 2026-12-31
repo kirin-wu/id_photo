@@ -5,7 +5,8 @@
       <button class="back-btn" type="button" @click="go('/')">
         ← 工具总览
       </button>
-      <span class="tool-title">{{ activeTool.title }}</span>
+      <h1 v-if="activeTool.id === 'modbus-address'" class="module-title">{{ activeTool.title }}</h1>
+      <span v-else class="tool-title">{{ activeTool.title }}</span>
     </header>
 
     <HomeView
@@ -114,6 +115,24 @@ onBeforeUnmount(() => {
   font-weight: 700;
   font-size: 16px;
 }
+
+.modbus-address-shell .tool-topbar {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: clamp(6px, 2vw, 18px);
+}
+
+.module-title {
+  min-width: 0;
+  margin: 0;
+  padding-inline-start: clamp(10px, 2vw, 20px);
+  border-inline-start: 1px solid var(--line);
+  font-size: clamp(16px, 2vw, 21px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.modbus-address-shell .back-btn { flex-shrink: 0; }
 
 @media (max-width: 760px) {
   .tool-topbar {

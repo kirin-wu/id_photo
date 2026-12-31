@@ -39,7 +39,7 @@
         </aside>
 
         <header class="list-heading">
-          <h1>{{ addressQuery ? '跨分类地址搜索' : group === 'details' ? '详细地址表' : group === 'all' ? '全部地址' : group || '全部主要功能' }}</h1>
+          <h2>{{ addressQuery ? '跨分类地址搜索' : group === 'details' ? '详细地址表' : group === 'all' ? '全部地址' : group || '全部主要功能' }}</h2>
           <input v-model="query" aria-label="搜索地址或描述功能" type="search" placeholder="输入地址或描述功能，如「所有机器人上电」" />
           <a class="source-download" :href="sourceWorkbookUrl" download="Modbus地址列表码 V1.0.1.xlsx">下载源表</a>
         </header>
@@ -64,8 +64,8 @@
                   </button>
                   <small v-if="addressQuery || !group || group === 'all'">{{ record.group || "详细地址表" }}</small>
                 </td>
-                <td><code><b :data-register="record.type">{{ record.type }}</b> {{ record.address }}</code></td>
-                <td class="plc-value"><code>{{ record.plc }}</code></td>
+                <td><span class="mobile-label">原表地址（从 1 开始）</span><code><b :data-register="record.type">{{ record.type }}</b> {{ record.address }}</code></td>
+                <td class="plc-value"><span class="mobile-label">PLC 地址（从 0 开始）</span><code>{{ record.plc }}</code></td>
                 <td class="write-column">
                   <small v-if="record.type === '3x'">只读</small>
                   <template v-if="record.description">
@@ -250,7 +250,8 @@ function resetDetail() {
 .filter-rail { grid-row: 1 / 4; background: #f8fafc; border-right: 1px solid var(--line); }
 .filter-toggle { display: none; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 24px; }
-.list-heading h1 { margin: 0 auto 0 0; font-size: 20px; }
+.mobile-label { display: none; }
+.list-heading h2 { margin: 0 auto 0 0; font-size: 15px; font-weight: 600; }
 .source-download { color: var(--primary); font-weight: 600; white-space: nowrap; }
 .list-heading input { width: min(42%, 320px); padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; }
 .filters { display: grid; grid-template-columns: 1fr; gap: 24px; padding: 22px 16px; }
@@ -315,7 +316,7 @@ h3 { font-size: 14px; }
 .relation-button { display: block; padding: 5px 7px; margin: 4px 0; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); }
 .empty { color: var(--muted); padding: 0 12px; }
 @media (max-width: 760px) {
-  .lookup { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .lookup { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
   .filter-rail { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .filter-toggle { display: block; width: 100%; padding: 9px 14px; text-align: left; background: transparent; color: var(--primary); border: 0; }
   .filters { display: none; }
@@ -323,9 +324,14 @@ h3 { font-size: 14px; }
   .radio-filter { display: flex; flex-wrap: wrap; }
   .list-heading { padding: 12px; flex-wrap: wrap; }
   .list-heading input { order: 1; flex: 1 1 100%; min-width: 0; }
-}
-@media (max-width: 480px) {
-  .filters > label { grid-column: 1 / -1; }
-  th, td { padding-inline: 5px; }
+  table, tbody { display: block; }
+  thead, .ordinal { display: none; }
+  tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  td:nth-child(2), td.write-column { grid-column: 1 / -1; }
+  td.write-column { width: auto; min-width: 0; }
+  td code { white-space: normal; }
+  .mobile-label { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .pagination button, .filter-toggle, .list-heading input { min-height: 44px; }
 }
 </style>
