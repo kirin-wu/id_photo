@@ -1,3 +1,4 @@
+import ModbusAddressTool from "./modbus-address/ModbusAddressTool.vue";
 import A4ImageTool from "./a4-image/A4ImageTool.vue";
 import BaseConverterTool from "./base-converter/BaseConverterTool.vue";
 import AngleConverterTool from "./angle-converter/AngleConverterTool.vue";
@@ -13,6 +14,17 @@ import ServoUnitConverterTool from "./servo-unit-converter/ServoUnitConverterToo
 export const toolCategories = [];
 
 export const tools = [
+  {
+    id: "modbus-address",
+    title: "控制器 Modbus 地址码",
+    navLabel: "控制器 Modbus 地址码",
+    description: "按功能和寄存器区查询控制器地址，换算 PLC 零基地址并查看前置条件与依赖。",
+    category: "device",
+    icon: "cpu",
+    path: "/tools/modbus-address",
+    aliases: ["/modbus-address"],
+    component: ModbusAddressTool,
+  },
   {
     id: "servo-unit-converter",
     title: "伺服参数单位换算",

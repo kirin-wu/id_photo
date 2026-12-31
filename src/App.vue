@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'modbus-address-shell': activeTool?.id === 'modbus-address' }">
     <!-- 工具页面：显示返回栏 -->
     <header v-if="activeTool" class="tool-topbar">
       <button class="back-btn" type="button" @click="go('/')">
@@ -70,6 +70,10 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 16px;
   padding: 0 24px;
+}
+
+.modbus-address-shell {
+  grid-template-rows: auto 1fr;
 }
 
 @media (max-width: 640px) {
