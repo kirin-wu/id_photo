@@ -41,6 +41,7 @@
         <header class="list-heading">
           <h1>{{ addressQuery ? '跨分类地址搜索' : group === 'details' ? '详细地址表' : group === 'all' ? '全部地址' : group || '全部主要功能' }}</h1>
           <input v-model="query" aria-label="搜索地址或描述功能" type="search" placeholder="输入地址或描述功能，如「所有机器人上电」" />
+          <a class="source-download" :href="sourceWorkbookUrl" download="Modbus地址列表码 V1.0.1.xlsx">下载源表</a>
         </header>
         <div ref="resultsPanel" class="results" aria-label="地址结果">
           <table>
@@ -68,6 +69,7 @@
                 <td class="write-column">
                   <small v-if="record.type === '3x'">只读</small>
                   <template v-if="record.description">
+                    <small v-if="record.descriptionRow">详细地址表 · 第 {{ record.descriptionRow }} 行</small>
                     <template v-for="(part, i) in record.description.split(/(\d+(?=[：:])|写\s*\d+)/)" :key="i">
                       <strong v-if="i % 2">{{ part }}</strong><template v-else>{{ part }}</template>
                     </template>
@@ -107,6 +109,7 @@
               </div>
             </dl>
             <p v-if="selected.sourceNote" class="source-note">{{ selected.sourceNote }}</p>
+            <small v-if="selected.descriptionRow">详细地址表 · 第 {{ selected.descriptionRow }} 行</small>
             <p v-if="selected.description" class="source-text">{{ selected.description }}</p>
             <p v-if="selected.writeReference">配套写入 · 4x {{ selected.writeReference.address }}（{{ selected.writeReference.name }}）：{{ selected.writeReference.description }}</p>
             <p v-if="selected.note" class="note source-text">{{ selected.note }}</p>
@@ -141,8 +144,9 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
-import { groups, parseAddress, records, relations } from "./address-index";
+import { groups, matchesAddress, parseAddress, records, relations } from "./address-index";
 import { createAddressSearch } from "./address-search";
+import sourceWorkbookUrl from "./Modbus地址列表码 V1.0.1.xlsx?url";
 
 const query = ref(new URLSearchParams(window.location.search).get("q") ?? "");
 const filtersOpen = ref(false);
@@ -168,12 +172,12 @@ const matches = computed(() => {
   const filtered = records.filter(record => {
     // A fully qualified address identifies its own register area across all scopes.
     if (address?.type) {
-      return address.type === record.type && record.range.start <= address.end && record.lookupEnd >= address.start;
+      return matchesAddress(record, address);
     }
     if (robotScope.value && !record.name.includes(robotScope.value)) return false;
     if (type.value && record.type !== type.value) return false;
     if (address) {
-      return record.range.start <= address.end && record.lookupEnd >= address.start;
+      return matchesAddress(record, address);
     }
     if (group.value === "details" && record.group) return false;
     if (!group.value && !record.group && !text) return false;
@@ -212,6 +216,7 @@ const relationSections = computed(() => {
     { title: "主要功能", records: links.summaries },
     { title: "所属地址块", records: links.parents },
     { title: "详细地址", records: links.details },
+    { title: "块内地址明细", records: record.group ? links.details.flatMap(block => relations(block).details) : [] },
     { title: "被这些功能引用", records: links.usedBy },
   ].filter(section => section.text || section.records?.length);
 });
@@ -245,7 +250,8 @@ function resetDetail() {
 .filter-rail { grid-row: 1 / 4; background: #f8fafc; border-right: 1px solid var(--line); }
 .filter-toggle { display: none; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 24px; }
-.list-heading h1 { margin: 0; font-size: 20px; }
+.list-heading h1 { margin: 0 auto 0 0; font-size: 20px; }
+.source-download { color: var(--primary); font-weight: 600; white-space: nowrap; }
 .list-heading input { width: min(42%, 320px); padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; }
 .filters { display: grid; grid-template-columns: 1fr; gap: 24px; padding: 22px 16px; }
 .filters > label { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
@@ -316,7 +322,7 @@ h3 { font-size: 14px; }
   .filters.expanded { display: grid; gap: 10px; padding: 8px 14px 14px; }
   .radio-filter { display: flex; flex-wrap: wrap; }
   .list-heading { padding: 12px; flex-wrap: wrap; }
-  .list-heading input { flex: 1 1 145px; min-width: 0; }
+  .list-heading input { order: 1; flex: 1 1 100%; min-width: 0; }
 }
 @media (max-width: 480px) {
   .filters > label { grid-column: 1 / -1; }

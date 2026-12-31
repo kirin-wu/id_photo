@@ -40,7 +40,8 @@ export function createAddressSearch(records) {
 
   return function search(candidates, query) {
     const text = normalize(query).trim();
-    const parts = text.split(phrases).filter(Boolean).flatMap(part => {
+    const intent = /gp\d+/i.test(text) ? text.replace(/(gp\d+)的值/g, "$1") : text;
+    const parts = intent.split(phrases).filter(Boolean).flatMap(part => {
       if (terms.has(part)) return [terms.get(part)];
       return [...segmenter.segment(part)].filter(token => token.isWordLike && !filler.has(token.segment))
         .map(token => [token.segment]);

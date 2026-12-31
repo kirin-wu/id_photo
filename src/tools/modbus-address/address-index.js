@@ -22,34 +22,55 @@ export function plcAddress(range) {
   return range.start === range.end ? String(range.start - 1) : `${range.start - 1}-${range.end - 1}`;
 }
 
-const byId = new Map(data.records.map(record => [record.id, record]));
+const reservedSlots = data.records.filter(record => record.size === "预留");
+const availableRecords = data.records.filter(record =>
+  record.size !== "预留" && record.description !== "此功能预留。未做"
+);
+const byId = new Map(availableRecords.map(record => [record.id, record]));
+const blockKey = record => JSON.stringify([record.type, record.address, record.name]);
+const blockNotes = new Map(availableRecords
+  .filter(record => !record.group && !record.parent && record.description)
+  .map(record => [blockKey(record), record]));
 // Only link confirmed readback/setpoint pairs. Equal addresses can represent unrelated commands.
 const writeReferenceIds = new Map([
   ["m8", "m7"], ["m66", "m64"], ["m70", "m68"], ["m86", "m84"], ["m244", "m245"],
 ]);
 const sourceNotes = {
+  m291: "第 584 行的轴地址公式与逐轴明细不一致。GP0001 的明细列出 3000 为坐标系、3001 为形态，首轴低位和高位分别为 3002、3003。",
   m59: "写值含义由用户补充，原表说明为空。",
   m163: "主要功能列占用 2 个地址；详细地址表第 185 行的“数据类型/占位数”为 6。",
   m161: "主要功能标为 32 位，详细地址表第 519 行标为字符串（最长 4 字节）。",
   m168: "主要功能列占用 2 个地址；详细地址表第 522 行的“数据类型/占位数”为 20。",
   m277: "原表范围为 2096–2997，占用长度为 2。详细地址表只列出 2096、2097；按单个地址查找时仅匹配这两项。",
 };
-const noteSource = { d185: "m163", d519: "m161", d522: "m168", d580: "m277" };
-export const records = data.records.map(record => {
+const noteSource = { d185: "m163", d519: "m161", d522: "m168", d580: "m277", d584: "m291" };
+export const records = availableRecords.map(record => {
   const range = parseAddress(record.address);
+  const block = record.group ? blockNotes.get(blockKey(record)) : undefined;
   const explicitLength = record.group && /^\d+$/.test(record.address) ? Number(record.size) : 0;
   const end = record.id === "m277" || record.id === "d580" ? 2097
     : explicitLength > 1 ? range.start + explicitLength - 1 : range.end;
   return {
     ...record,
+    description: record.description || block?.description,
+    descriptionRow: !record.description && block ? block.id.slice(1) : undefined,
     writeReference: byId.get(writeReferenceIds.get(record.id)),
     range,
     lookupEnd: end,
     sourceNote: sourceNotes[noteSource[record.id] ?? record.id],
     plc: plcAddress(range),
-    name: record.name ?? byId.get(record.parent)?.name ?? "预留地址",
+    name: record.name ?? byId.get(record.parent)?.name ?? "未注明功能",
   };
 });
+
+export function matchesAddress(record, address) {
+  const start = Math.max(record.range.start, address.start);
+  const end = Math.min(record.lookupEnd, address.end);
+  if (start > end || (address.type && record.type !== address.type)) return false;
+  const reservedCount = reservedSlots.filter(slot => slot.type === record.type
+    && Number(slot.address) >= start && Number(slot.address) <= end).length;
+  return end - start + 1 > reservedCount;
+}
 
 const mainRecords = records.filter(record => record.group);
 const detailBlocks = records.filter(record => !record.group && !record.parent);
